@@ -6,37 +6,40 @@ The platform ingests multi-format healthcare claims, member enrolment, provider 
 
 ## 1. Architecture Overview
 
-┌──────────────────────┐      ┌──────────────────────────────────────────┐
-│  Azure Blob Storage  │      │        Azure Data Factory (ADF)          │
-│     (rawdata/)       │─────▶│  pl_master_claims                        │
-│  CSV & JSONL Files   │      │   ├─ pl_ingest_all (etl.DatasetControl)  │
-└──────────────────────┘      │   └─ pl_ingest_dataset (Skip-if-exists)  │
-                              └────────────────────┬─────────────────────┘
-                                                   │ Binary Copy (Unchanged)
-                                                   ▼
+```text
+┌──────────────────────┐     ┌──────────────────────────────────────────┐
+│  Azure Blob Storage  │     │         Azure Data Factory (ADF)         │
+│      (rawdata/)      │────▶│  pl_master_claims                        │
+│  CSV & JSONL Files   │     │   ├─ pl_ingest_all (etl.DatasetControl)  │
+└──────────────────────┘     │   └─ pl_ingest_dataset (Skip-if-exists)  │
+                             └────────────────────┬─────────────────────┘
+                                                  │ Binary Copy (Unchanged)
+                                                  ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│                    Azure Data Lake Storage Gen2 (ADLS)                 │
+│                 Azure Data Lake Storage Gen2 (ADLS)                    │
 │                                                                        │
-│   landing/  ──▶  bronze/ (Delta, String-typed + Lineage)               │
-│                     │                                                  │
-│                     ├──▶ silver/ (Delta, Typed, Adjudicated, SLA)      │
-│                     ├──▶ quarantine/ (Delta + Error Codes E101–E501)   │
-│                     └──▶ gold/ (Delta Monthly Financial & SLA KPIs)    │
-└──────────────────────────────────────────────────┬─────────────────────┘
-                                                   │ JDBC + RunManifest
-                                                   ▼
+│  landing/ ──▶ bronze/ (Delta, String-typed + Lineage)                  │
+│                  │                                                     │
+│                  ├──▶ silver/ (Delta, Typed, Adjudicated, SLA)         │
+│                  ├──▶ quarantine/ (Delta + Error Codes E101–E501)      │
+│                  └──▶ gold/ (Delta Monthly Financial & SLA KPIs)       │
+└─────────────────────────────────────────────────┬──────────────────────┘
+                                                  │ JDBC + RunManifest
+                                                  ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│                     Azure SQL Database (sqldb-healthcare-claims-p5)    │
+│             Azure SQL Database (sqldb-healthcare-claims-p5)            │
 │                                                                        │
-│   stg.* (Staging) ──▶ [etl.usp_MergeGold] ──▶ dbo.* (Serving Layer)    │
-│   etl.DatasetControl | etl.ErrorCodeCatalog | dbo.PipelineAuditLog     │
-└──────────────────────────────────────────────────┬─────────────────────┘
-                                                   │ Import Mode
-                                                   ▼
-                                      ┌─────────────────────────┐
-                                      │    Power BI Desktop     │
-                                      │  Executive Claims & SLA │
-                                      └─────────────────────────┘
+│  stg.* (Staging) ──▶ [etl.usp_MergeGold] ──▶ dbo.* (Serving Layer)     │
+│  etl.DatasetControl | etl.ErrorCodeCatalog | dbo.PipelineAuditLog      │
+└─────────────────────────────────────────────────┬──────────────────────┘
+                                                  │ Import Mode
+                                                  ▼
+                      ┌───────────────────────────┐
+                      │     Power BI Desktop      │
+                      │  Executive Claims & SLA   │
+                      └───────────────────────────┘
+```
+
 
 ## Key Architectural Choices
 
